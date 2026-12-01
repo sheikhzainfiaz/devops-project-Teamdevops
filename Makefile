@@ -3,7 +3,7 @@ OUT_DIR := out
 SOURCES := $(wildcard $(SRC_DIR)/*.md)
 OUTPUTS := $(patsubst $(SRC_DIR)/%.md,$(OUT_DIR)/%.html,$(SOURCES))
 
-.PHONY: all check build test clean ci help deps package
+.PHONY: all check build test clean ci help deps package serve
 
 all: test ## build and test everything (default)
 
@@ -37,6 +37,9 @@ coverage: build ## the tests again, writing coverage/lcov.info for SonarQube
 	node --test --experimental-test-coverage \
 		--test-reporter=spec --test-reporter-destination=stdout \
 		--test-reporter=lcov --test-reporter-destination=coverage/lcov.info
+
+serve: build ## run the site as a service (settings from the environment)
+	node tools/server.js
 
 clean: ## remove all generated files
 	rm -rf $(OUT_DIR) coverage *.tgz
