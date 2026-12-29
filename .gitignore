@@ -10,13 +10,11 @@ Thumbs.db
 *.log
 
 # Environment variables and secrets
-.env
-.env.*
+.env*
+!.env.example
 
 # Generated build files
 node_modules/
 out/
 *.tgz
 coverage/
-.env
-!.env.example
