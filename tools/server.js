@@ -33,7 +33,7 @@ function createServer(config, counter) {
 
     if (pathname === '/visits') {
       if (!counter) return sendJson(res, 503, { error: 'no database configured' });
-      // served_by is the container's hostname: which copy answered.
+
       counter.hit().then(
         (visits) => sendJson(res, 200, { visits, served_by: os.hostname() }),
         (err) => {
@@ -48,7 +48,11 @@ function createServer(config, counter) {
       fs.readdir(config.siteDir, (err, names) => {
         const pages = (names || []).filter((n) => n.endsWith('.html'));
         const links = pages.map((p) => `<p><a href="/${p}">${p}</a></p>`);
-        sendHtml(res, links.join('\n'));
+
+        const banner = config.banner
+          ? `<p><strong>${escapeHtml(config.banner)}</strong></p>\n` : '';
+
+        sendHtml(res, banner + links.join('\n'));
       });
       return;
     }
@@ -65,6 +69,10 @@ function createServer(config, counter) {
       sendHtml(res, body);
     });
   });
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 }
 
 function sendHtml(res, body) {
@@ -94,7 +102,7 @@ function shutdown(server, signal, counter) {
   log({ msg: 'shutting down', signal });
   server.close(() => {
     log({ msg: 'stopped' });
-    if (counter) counter.end(); // close the database connections too
+    if (counter) counter.end();
   });
 }
 
@@ -111,16 +119,19 @@ if (require.main === module) {
   }
 
   let counter = null;
+
   if (config.dbUrl) {
     const { Pool } = require('pg');
     const pool = new Pool({ connectionString: config.dbUrl });
-    // Without this handler, losing an idle connection crashes the process.
-    // The pool opens a new connection on the next query, so only log it.
-    pool.on('error', (err) => log({ msg: 'database connection lost', error: err.message }));
+
+    pool.on('error', (err) => log({
+      msg: 'database connection lost',
+      error: err.message
+    }));
+
     counter = visitCounter(pool);
   }
 
-  // Fail fast: no database at start-up means exit 1, not a half-working app.
   Promise.resolve(counter && counter.init()).then(
     () => {
       const server = start(config, counter);
@@ -128,8 +139,6 @@ if (require.main === module) {
       process.on('SIGINT', () => shutdown(server, 'SIGINT', counter));
     },
     (err) => {
-      // "localhost" means two addresses (::1 and 127.0.0.1), so a refusal
-      // arrives as one AggregateError holding an error for each.
       const why = err.errors ? err.errors.map((e) => e.message).join(', ') : err.message;
       console.error(`cannot reach the database: ${why}`);
       process.exit(1);
